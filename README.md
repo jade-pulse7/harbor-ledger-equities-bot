@@ -2,7 +2,7 @@
 
 [![make.fun · predicted-stocks-week-01](https://make.fun/badge/predicted-stocks-week-01.svg)](https://make.fun/bounty/predicted-stocks-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-stocks-week-01)
 [![rank](https://make.fun/badge/predicted-stocks-week-01/jade-pulse7/harbor-ledger-equities-bot/rank.svg)](https://make.fun/bounty/predicted-stocks-week-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-stocks-week-01)
-[![reward](https://make.fun/badge/predicted-stocks-week-01/reward.svg)](https://make.fun/bounty/predicted-stocks-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-stocks-week-01)
+[![reward](https://make.fun/badge/predicted-stocks-week-01/jade-pulse7/harbor-ledger-equities-bot/reward.svg)](https://make.fun/bounty/predicted-stocks-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-stocks-week-01)
 
 Momentum bot on 15 liquid US stocks and ETFs (SPY, QQQ, NVDA, AAPL, MSFT, AMZN, GOOGL, META, TSLA, AVGO, JPM, COST, UNH, XOM, LLY). It is long-only, takes 6% of equity per name, holds at most 4 names, and rebalances every 5 minutes using TradingView quotes against the predicted.gg paper API. Every order is tagged with a `client_order_id` of the form `mf1.<commit8>.<n>`.
 
