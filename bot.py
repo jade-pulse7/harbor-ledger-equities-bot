@@ -43,8 +43,11 @@ UNIVERSE = [
 TARGET_WEIGHT = 0.06
 MAX_NAMES = 4
 MIN_TRADE_FRAC = 0.007
+MAX_INVESTED_FRAC = 0.30
 RSI_MIN = 40.0
 RSI_MAX = 78.0
+SESSION_START_MIN = 14 * 60 + 30  # 14:30 UTC
+SESSION_END_MIN = 21 * 60  # 21:00 UTC
 
 _seq_last = 0
 
@@ -56,6 +59,17 @@ class MarketClosed(Exception):
 def log(msg: str) -> None:
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print(f"[{ts}] {msg}", flush=True)
+
+
+def is_regular_session(now_utc) -> bool:
+    """True only inside the US regular session window: Mon-Fri 14:30-21:00 UTC."""
+    if now_utc.tzinfo is None:
+        now_utc = now_utc.replace(tzinfo=timezone.utc)
+    now_utc = now_utc.astimezone(timezone.utc)
+    if now_utc.weekday() >= 5:
+        return False
+    minutes = now_utc.hour * 60 + now_utc.minute
+    return SESSION_START_MIN <= minutes < SESSION_END_MIN
 
 
 def next_seq() -> int:
@@ -227,6 +241,11 @@ def run_cycle(cfg):
     api_key = cfg["api_key"]
     commit8 = cfg["commit8"]
 
+    now_utc = datetime.now(timezone.utc)
+    if not is_regular_session(now_utc):
+        log(f"outside US regular session ({now_utc.strftime('%a %H:%M UTC')}), skipping cycle")
+        return
+
     equity = fetch_account(api_url, api_key)
     if equity is None or equity <= 0:
         log("no equity available, skipping cycle")
@@ -262,6 +281,13 @@ def run_cycle(cfg):
     log(f"cycle equity={equity:.2f} targets={','.join(targets) or '-'} "
         f"positions={','.join(positions.keys()) or '-'}")
 
+    invested = 0.0
+    for held_sym, held_pos in positions.items():
+        held_px = price_for(held_sym)
+        if held_px is not None and held_pos["qty"] > 0:
+            invested += held_pos["qty"] * held_px
+    max_invested = equity * MAX_INVESTED_FRAC
+
     for sym in symbols:
         pos = positions.get(sym, {"qty": 0.0, "mark_price": None})
         qty_held = pos["qty"]
@@ -279,7 +305,13 @@ def run_cycle(cfg):
             if price is None:
                 log(f"skip buy {sym}: no price")
                 continue
-            submit_order(api_url, api_key, commit8, sym, "buy", notional=delta)
+            if invested + delta > max_invested:
+                log(f"skip buy {sym}: notional {delta:.2f} would push invested "
+                    f"{invested + delta:.2f} above cap {max_invested:.2f} "
+                    f"({MAX_INVESTED_FRAC:.0%} of equity)")
+                continue
+            if submit_order(api_url, api_key, commit8, sym, "buy", notional=delta):
+                invested += delta
         else:
             if price is None or price <= 0:
                 log(f"skip sell {sym}: no price")
